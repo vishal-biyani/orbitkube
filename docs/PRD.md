@@ -124,3 +124,4 @@ Codex review #2 (`docs/reviews/codex-prd-review-2.md`) gave **GO for a bounded d
 - **Implementation gate:** the seeded scenario (submit job → plan → miss pass → replan → approve → ground arrival) works end-to-end. Large-fleet perf and random property coverage are staged after.
 - **Build order:** scheduler + checker → timeline + disruption UI → globe (visual goal, built after the core workflow passes).
 - **State:** in-memory; server restart = fresh demo session (stated in UI).
+- **Known limitation (Codex backend review #1):** if the uplink contact for an approved plan is later missed, the next replan treats that plan as already onboard. Fix in Iteration 2 by tracking active vs pending manifests per satellite.

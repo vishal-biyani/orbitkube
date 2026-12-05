@@ -74,7 +74,12 @@ func Build(in Input) *model.Plan {
 		s.stations[st.ID] = st
 	}
 	sats := append([]model.Satellite(nil), in.Sats...)
-	sort.Slice(sats, func(i, j int) bool { return sats[i].ID < sats[j].ID })
+	sort.Slice(sats, func(i, j int) bool {
+		if sats[i].Name != sats[j].Name {
+			return sats[i].Name < sats[j].Name
+		}
+		return sats[i].ID < sats[j].ID
+	})
 	for _, sat := range sats {
 		ss := &satState{sat: sat, eph: in.Eph.Sats[sat.ID], busy: make([]bool, H), payloadW: make([]float64, H),
 			tempLimit: make([]float64, H), jobActive: map[string][]bool{}}
@@ -149,7 +154,7 @@ func Build(in Input) *model.Plan {
 		}
 		for i := range s.runs {
 			r := &s.runs[i]
-			if r.OutputMB-delivered[r.ID] > 0.5 {
+			if r.OutputMB-delivered[r.ID] > 0.05 {
 				backlog = append(backlog, i)
 			} else {
 				r.DeliveredMin = lastDownlinkEnd(s.dls, r.ID, r.EndMin)
@@ -350,6 +355,7 @@ func (s *scheduler) planDownlink(ss *satState, mb, t0, deadline float64) ([]mode
 		return nil, t0, true
 	}
 	rem := mb
+	maxEnd := 0.0
 	var out []model.DownlinkAlloc
 	for _, cs := range ss.contacts {
 		if cs.c.LOSMin <= t0 || cs.c.AOSMin >= deadline {
@@ -371,8 +377,9 @@ func (s *scheduler) planDownlink(ss *satState, mb, t0, deadline float64) ([]mode
 			out = append(out, model.DownlinkAlloc{ContactID: cs.c.ID, SatID: ss.sat.ID, StationID: cs.c.StationID,
 				StartMin: math.Round(a*600) / 600, EndMin: end, MB: math.Round(take*10) / 10})
 			rem -= take
+			maxEnd = math.Max(maxEnd, end)
 			if rem <= 1e-6 {
-				return out, end, true
+				return out, maxEnd, true
 			}
 		}
 	}

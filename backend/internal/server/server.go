@@ -47,6 +47,7 @@ type Session struct {
 	active      *model.Plan
 	proposal    *model.Plan
 	propReason  string
+	committed   []model.Job // job set as of the active plan; restored on discard
 	approvals   []Approval
 	disruptions []Disruption
 	signer      *manifest.Signer
@@ -67,6 +68,7 @@ func (s *Session) reset() {
 	s.eph = orbit.Compute(scenario.Epoch, s.sats, s.stations)
 	s.contacts = append([]model.Contact(nil), s.eph.Contacts...)
 	s.jobs = scenario.SeedJobs()
+	s.committed = nil
 	s.nextColor = len(s.jobs)
 	s.tracks = map[string][][3]float64{}
 	for id, e := range s.eph.Sats {
@@ -97,6 +99,12 @@ func (s *Session) build(prev *model.Plan, now float64, seq int) *model.Plan {
 	p.Violations = checker.Check(checker.Input{Sats: s.sats, SunAt: sun, Contacts: s.contacts, Jobs: jobs, Plan: p})
 	s.signer.Hash(p)
 	return p
+}
+
+func (s *Session) snapshotJobs() {
+	if s.proposal == nil {
+		s.committed = append([]model.Job(nil), s.jobs...)
+	}
 }
 
 func (s *Session) replan(now float64, reason string) {
@@ -236,6 +244,7 @@ func (srv *Server) Handler() http.Handler {
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		s.snapshotJobs()
 		replaced := false
 		for i, ex := range s.jobs {
 			if ex.Name == j.Name {
@@ -261,6 +270,7 @@ func (srv *Server) Handler() http.Handler {
 		now, _ := strconv.ParseFloat(r.URL.Query().Get("nowMin"), 64)
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		s.snapshotJobs()
 		n := len(s.jobs)
 		var keep []model.Job
 		for _, j := range s.jobs {
@@ -297,7 +307,7 @@ func (srv *Server) Handler() http.Handler {
 		case "missNextPass":
 			for i := range s.contacts {
 				c := &s.contacts[i]
-				if c.SatID == body.SatID && c.Status == "ok" && c.LOSMin > now {
+				if c.SatID == body.SatID && c.Status == "ok" && c.AOSMin >= now {
 					c.Status, c.CapacityMB = "missed", 0
 					hit = append(hit, c.ID)
 					detail = fmt.Sprintf("%s @ %s %s–%s missed", s.satName(c.SatID), s.stationCode(c.StationID), clock(c.AOSMin), clock(c.LOSMin))
@@ -311,7 +321,7 @@ func (srv *Server) Handler() http.Handler {
 			end := now + body.Hours*60
 			for i := range s.contacts {
 				c := &s.contacts[i]
-				if c.StationID == body.StationID && c.Status == "ok" && c.LOSMin > now && c.AOSMin < end {
+				if c.StationID == body.StationID && c.Status == "ok" && c.AOSMin >= now && c.AOSMin < end {
 					c.Status, c.CapacityMB = "missed", 0
 					hit = append(hit, c.ID)
 				}
@@ -344,6 +354,11 @@ func (srv *Server) Handler() http.Handler {
 		now := math.Max(body.NowMin, s.proposal.CreatedAtMin)
 		// Recompute at approval time so what is signed reflects reality now.
 		p := s.build(s.active, now, s.active.Seq+1)
+		if len(p.Violations) > 0 {
+			s.proposal = p
+			errJSON(w, 409, fmt.Sprintf("refusing to sign: %d constraint violation(s), first: %s %s", len(p.Violations), p.Violations[0].Constraint, p.Violations[0].Detail))
+			return
+		}
 		p.State, p.ApprovedAtMin = "approved", &now
 		s.signer.Sign(p)
 		s.active, s.proposal = p, nil
@@ -357,13 +372,9 @@ func (srv *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/plan/discard", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		var keep []model.Job
-		for _, j := range s.jobs {
-			if j.State != "pending" {
-				keep = append(keep, j)
-			}
+		if s.proposal != nil && s.committed != nil {
+			s.jobs = append([]model.Job(nil), s.committed...)
 		}
-		s.jobs = keep
 		s.proposal, s.propReason = nil, ""
 		writeJSON(w, 200, s.stateJSON())
 	})

@@ -177,8 +177,23 @@ func SubPoint(r Vec, t time.Time) (lat, lon, alt float64) {
 }
 
 // ElevationDeg of satellite at TEME position r seen from a ground site.
+// The observer is placed on the WGS-84 ellipsoid (geodetic lat/lon/alt) and
+// elevation is measured from the local geodetic horizon.
 func ElevationDeg(r Vec, t time.Time, latDeg, lonDeg, altKm float64) float64 {
-	la := sgp4.ECIToLookAngles(sgp4.Vector3{X: r.X, Y: r.Y, Z: r.Z},
-		sgp4.LatLong{Latitude: latDeg * deg, Longitude: lonDeg * deg}, altKm, julian(t))
-	return la.El / deg
+	e := sgp4.ECIToECEF(sgp4.Vector3{X: r.X, Y: r.Y, Z: r.Z}, gmst(t))
+	sat := Vec{e.X, e.Y, e.Z}
+	obs := StationECEF(latDeg, lonDeg, altKm)
+	d := sat.Sub(obs)
+	lat, lon := latDeg*deg, lonDeg*deg
+	up := Vec{math.Cos(lat) * math.Cos(lon), math.Cos(lat) * math.Sin(lon), math.Sin(lat)}
+	return math.Asin(d.Dot(up)/d.Norm()) / deg
+}
+
+// StationECEF converts geodetic coordinates to WGS-84 ECEF (km).
+func StationECEF(latDeg, lonDeg, altKm float64) Vec {
+	const a, f = 6378.137, 1 / 298.257223563
+	e2 := f * (2 - f)
+	lat, lon := latDeg*deg, lonDeg*deg
+	n := a / math.Sqrt(1-e2*math.Sin(lat)*math.Sin(lat))
+	return Vec{(n + altKm) * math.Cos(lat) * math.Cos(lon), (n + altKm) * math.Cos(lat) * math.Sin(lon), (n*(1-e2) + altKm) * math.Sin(lat)}
 }

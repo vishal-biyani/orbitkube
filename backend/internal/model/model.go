@@ -4,6 +4,7 @@ package model
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 )
@@ -87,7 +88,7 @@ const AcquisitionOverheadMin = 1.0
 
 // Usable returns the downlink-usable window of a contact (conservative).
 func (c Contact) Usable() (float64, float64) {
-	return c.AOSMin + AcquisitionOverheadMin, c.LOSMin
+	return math.Ceil(c.AOSMin-1e-9) + AcquisitionOverheadMin, math.Floor(c.LOSMin + 1e-9)
 }
 
 // ---------- OrbitalJob (CRD-shaped) ----------

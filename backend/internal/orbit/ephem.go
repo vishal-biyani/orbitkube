@@ -164,7 +164,8 @@ func Compute(epoch time.Time, sats []model.Satellite, stations []model.Station) 
 		n++
 		c.ID = fmt.Sprintf("c-%04d", n)
 		c.Status = "ok"
-		c.CapacityMB = math.Floor(math.Max(0, c.LOSMin-c.AOSMin-model.AcquisitionOverheadMin) * rate[c.SatID])
+		u0, u1 := c.Usable()
+		c.CapacityMB = math.Floor(math.Max(0, u1-u0) * rate[c.SatID])
 		eph.Contacts = append(eph.Contacts, c)
 	}
 	return eph

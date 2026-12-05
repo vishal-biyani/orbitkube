@@ -59,6 +59,23 @@ func Check(in Input) []model.Violation {
 			}
 			isNew := r.StartMin >= in.Plan.UplinkMin[sat.ID]-tol
 			job, ok := in.Jobs[r.JobName]
+			if isNew {
+				if !ok {
+					add(sat.ID, r.ID, "selector", "new run for unknown job %s", r.JobName)
+				} else {
+					sp := job.Spec
+					A, W, _ := sp.Duty()
+					if !sp.Matches(sat) {
+						add(sat.ID, r.ID, "selector", "satellite does not match job selector")
+					}
+					if r.SunlightOnly != sp.Constraints.SunlightOnly || r.PowerW != sp.Workload.PowerWatts ||
+						r.TempLimitC != sp.TempLimit() || r.DutyActive != A || r.DutyWindow != W ||
+						r.ReleaseMin != float64(sp.Release(r.RunIndex)) || r.OutputMB != sp.Workload.OutputMB ||
+						math.Abs(r.DeadlineMin-(r.EndMin+sp.Downlink.MaxAgeHours*60)) > tol {
+						add(sat.ID, r.ID, "spec", "run metadata does not match job spec")
+					}
+				}
+			}
 			activeTotal := 0.0
 			for _, sg := range r.ActiveSegments {
 				if sg[0] < r.StartMin-tol || sg[1] > r.EndMin+tol {
@@ -209,6 +226,22 @@ func Check(in Input) []model.Violation {
 		for id, mb := range perRun {
 			if mb > runByID[id].OutputMB+0.5 {
 				add(sat.ID, id, "downlink", "downlinked %.0f MB > output %.0f MB", mb, runByID[id].OutputMB)
+			}
+		}
+		lastEnd := map[string]float64{}
+		for _, d := range in.Plan.Downlinks {
+			if d.SatID == sat.ID && d.EndMin > lastEnd[d.RunID] {
+				lastEnd[d.RunID] = d.EndMin
+			}
+		}
+		for _, r := range runs {
+			if r.DeliveredMin == nil || r.OutputMB <= 0 {
+				continue
+			}
+			if perRun[r.ID] < r.OutputMB-0.5 {
+				add(sat.ID, r.ID, "downlink", "marked delivered but only %.0f of %.0f MB downlinked", perRun[r.ID], r.OutputMB)
+			} else if math.Abs(*r.DeliveredMin-lastEnd[r.ID]) > tol {
+				add(sat.ID, r.ID, "downlink", "delivery time T+%.1f ≠ last-byte time T+%.1f", *r.DeliveredMin, lastEnd[r.ID])
 			}
 		}
 		sort.Slice(store, func(i, j int) bool {

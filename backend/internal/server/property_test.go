@@ -15,7 +15,7 @@ func TestPropertyNoViolations(t *testing.T) {
 	sensors := []string{"optical", "sar", "rf", "hyperspectral"}
 	duties := []string{"", "", "4m/10m", "10m/15m", "5m/8m"}
 	for it := 0; it < 60; it++ {
-		s := *base
+		s := &Session{sats: base.sats, stations: base.stations, eph: base.eph, signer: base.signer}
 		s.contacts = append([]model.Contact(nil), base.contacts...)
 		var jobs []model.Job
 		for k := 0; k < 3+rng.Intn(5); k++ {

@@ -202,3 +202,37 @@ func TestHostileJobSpecsRejected(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscardRestoresUpdatedJob(t *testing.T) {
+	h := (&Server{S: NewSession()}).Handler()
+	var orig string
+	for _, tp := range scenario.Templates() {
+		if tp.Name == "cloud-mask-optical" {
+			orig = tp.YAML
+		}
+	}
+	s := do(t, h, "POST", "/api/jobs", map[string]any{"yaml": strings.Replace(orig, "runs: 12", "runs: 2", 1), "nowMin": 10})
+	s = do(t, h, "POST", "/api/plan/discard", map[string]any{})
+	for _, j := range s.Jobs {
+		if j.Name == "cloud-mask-optical" {
+			if j.Spec.Workload.Runs != 12 || j.State != "active" {
+				t.Fatalf("discard did not restore original job: runs=%d state=%s", j.Spec.Workload.Runs, j.State)
+			}
+			return
+		}
+	}
+	t.Fatal("original job deleted by discard")
+}
+
+func TestDisruptionKeepsInProgressContact(t *testing.T) {
+	h := (&Server{S: NewSession()}).Handler()
+	s := do(t, h, "GET", "/api/state", nil)
+	c := s.Contacts[10]
+	now := (c.AOSMin + c.LOSMin) / 2
+	s = do(t, h, "POST", "/api/disruptions", map[string]any{"type": "stationOutage", "stationId": c.StationID, "hours": 2, "nowMin": now})
+	for _, x := range s.Contacts {
+		if x.ID == c.ID && x.Status != "ok" {
+			t.Fatal("in-progress contact was retroactively marked missed")
+		}
+	}
+}
