@@ -27,6 +27,7 @@ The **client owns the sim clock** (`nowMin`). Server state is time-independent e
   "jobs": [OrbitalJob],
   "activePlan": Plan,
   "proposal": Plan | null,
+  "proposalReason": "Replan after SAR-1 @ TROL 05:27–05:34 missed" | "",
   "diff": PlanDiff | null,          // proposal vs activePlan, only when proposal != null
   "approvals": [{"seq": 2, "atMin": 312.5, "summary": "Replan after missed pass SAR-1 @ SVAL"}],
   "disruptions": [{"id": "d-1", "atMin": 300, "type": "missContact" | "stationOutage", "detail": "SAR-1 @ SVAL 05:12–05:20 missed", "contactIds": ["c-0007"]}]
@@ -119,4 +120,5 @@ Creates a proposal (replan). Returns state.
 ## POST /api/plan/approve  `{"nowMin": 312.5}` → proposal becomes active (signed, seq increments). Returns state.
 ## POST /api/plan/discard → drops proposal, deletes `pending` jobs. Returns state.
 ## POST /api/reset → fresh demo session. Returns state.
+## GET /api/verify → `{"seq": 2, "keyId": "ed25519:…", "valid": true}` (Ed25519 signature check of the active plan)
 ## GET /api/templates → `[{"name": "...", "description": "...", "yaml": "..."}]` job templates for the composer.
