@@ -166,8 +166,11 @@ func (s JobSpec) Duty() (int, int, error) {
 	if m == nil {
 		return 0, 0, fmt.Errorf("dutyCycle %q: want form \"4m/10m\"", s.Constraints.DutyCycle)
 	}
-	a, _ := strconv.Atoi(m[1])
-	w, _ := strconv.Atoi(m[2])
+	a, err1 := strconv.Atoi(m[1])
+	w, err2 := strconv.Atoi(m[2])
+	if err1 != nil || err2 != nil || w > HorizonMin {
+		return 0, 0, fmt.Errorf("dutyCycle %q: window must be <= %d minutes", s.Constraints.DutyCycle, HorizonMin)
+	}
 	if a <= 0 || w <= 0 || a > w {
 		return 0, 0, fmt.Errorf("dutyCycle %q: need 0 < active <= window", s.Constraints.DutyCycle)
 	}
@@ -204,16 +207,28 @@ func (j *Job) Validate() error {
 	if w.Runs <= 0 || w.Runs > 48 {
 		return fmt.Errorf("spec.workload.runs must be 1–48")
 	}
-	if w.PowerWatts <= 0 {
-		return fmt.Errorf("spec.workload.powerWatts must be > 0")
+	if w.EveryMinutes < 0 || w.EveryMinutes > HorizonMin {
+		return fmt.Errorf("spec.workload.everyMinutes must be 0–%d", HorizonMin)
+	}
+	if w.ReleaseAfterMinutes < 0 || w.ReleaseAfterMinutes > HorizonMin {
+		return fmt.Errorf("spec.workload.releaseAfterMinutes must be 0–%d", HorizonMin)
+	}
+	if w.Priority < 0 || w.Priority > 1000 {
+		return fmt.Errorf("spec.workload.priority must be 0–1000")
+	}
+	if w.PowerWatts <= 0 || w.PowerWatts > 1000 {
+		return fmt.Errorf("spec.workload.powerWatts must be in (0, 1000]")
 	}
 	if c := j.Spec.Constraints.MaxPowerWatts; c > 0 && w.PowerWatts > c {
 		return fmt.Errorf("spec.workload.powerWatts (%.0f W) exceeds constraints.maxPowerWatts (%.0f W)", w.PowerWatts, c)
 	}
-	if w.OutputMB < 0 {
+	if w.OutputMB < 0 || w.OutputMB > 1e6 {
 		return fmt.Errorf("spec.workload.outputMB must be >= 0")
 	}
-	if j.Spec.Downlink.MaxAgeHours <= 0 {
+	if j.Spec.Downlink.MaxAgeHours < 0 || j.Spec.Downlink.MaxAgeHours > 72 {
+		return fmt.Errorf("spec.downlink.maxAgeHours must be 0–72")
+	}
+	if j.Spec.Downlink.MaxAgeHours == 0 {
 		j.Spec.Downlink.MaxAgeHours = 6
 	}
 	if j.Spec.Downlink.Priority == "" {

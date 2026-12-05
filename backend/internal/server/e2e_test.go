@@ -186,3 +186,19 @@ func TestDeterminism(t *testing.T) {
 		t.Fatal("same snapshot produced different plan bytes")
 	}
 }
+
+func TestHostileJobSpecsRejected(t *testing.T) {
+	h := (&Server{S: NewSession()}).Handler()
+	base := llmYAML(t)
+	for _, bad := range []struct{ from, to string }{
+		{"runs: 3", "runs: 3\n    releaseAfterMinutes: -5000"},
+		{"runs: 3", "runs: 3\n    everyMinutes: -100"},
+		{`    # dutyCycle: "10m/15m"   # uncomment to make it thermally feasible`, `    dutyCycle: "1m/99999999999999999999m"`},
+		{"maxAgeHours: 8", "maxAgeHours: 1e300"},
+	} {
+		s := do(t, h, "POST", "/api/jobs", map[string]any{"yaml": strings.Replace(base, bad.from, bad.to, 1), "nowMin": 0})
+		if s.Error == "" {
+			t.Errorf("accepted hostile spec %q", bad.to)
+		}
+	}
+}
