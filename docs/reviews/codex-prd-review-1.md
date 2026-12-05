@@ -1,4 +1,4 @@
-**Verdict:** [PRD.md](/Users/vishalb/work/orbitkube/docs/PRD.md) sensibly defers flight deployment, but F1–F3 currently deliver a scheduling demonstrator. They do not yet validate [Product.md](/Users/vishalb/work/orbitkube/Product.md)’s strongest promise: recovering from disruptions while delivering useful orbital results to ground. The main weakness is an underspecified feasibility contract disguised by precise performance targets.
+**Verdict:** [PRD.md](../PRD.md) sensibly defers flight deployment, but F1–F3 currently deliver a scheduling demonstrator. They do not yet validate [Product.md](../../Product.md)’s strongest promise: recovering from disruptions while delivering useful orbital results to ground. The main weakness is an underspecified feasibility contract disguised by precise performance targets.
 
 **1. Feasibility and technical errors**
 

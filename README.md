@@ -33,3 +33,8 @@ Requires Go ≥ 1.22 and Node ≥ 20.
 
 ## Honest limits (see PRD §2)
 Energy and thermal values come from simplified, uncalibrated models and are labeled *predicted*. The scheduler is greedy: a rejection means "no placement found", not "proven infeasible". State lives in memory, so restarting resets the session. Transport, Kubernetes CRDs/controller and the onboard agent come in Iterations 2–3.
+
+## License
+Copyright 2026 Vishal Biyani. Licensed under the [Apache License 2.0](LICENSE).
+
+The globe textures come from [three-globe](https://github.com/vasturiano/three-globe) by Vasco Asturiano and are not covered by that license; see [`web/public/textures/CREDITS.md`](web/public/textures/CREDITS.md).
